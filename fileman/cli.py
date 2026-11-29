@@ -160,7 +160,7 @@ def list() -> None:
     
     print("Listing directories in the database...")
     result = get_directory_repository()
-    #print_dir_list(directories)
+    
     print(result.list())
 
 @app.command(name="clear")
