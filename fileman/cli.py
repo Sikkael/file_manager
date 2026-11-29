@@ -159,9 +159,9 @@ def print_dir_list(directories: List[str]) -> None:
 def list() -> None:
     
     print("Listing directories in the database...")
-    directories = get_directory_repository()
+    result = get_directory_repository()
     #print_dir_list(directories)
-
+    print(result.list())
 
 @app.command(name="clear")
 def clear_database() -> None:

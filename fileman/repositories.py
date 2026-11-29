@@ -171,6 +171,8 @@ class DirectoryReposity(GenericJsonRepository[Directory],DirectoryReposityBase):
         directory = Directory(**dir_data)
         return Result(error=SUCCESS, model=directory)
     
+    
+    
 def get_directory_repository() -> DirectoryReposity:
     """Get the directory repository instance."""
     
