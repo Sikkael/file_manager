@@ -1,7 +1,6 @@
 """This module provides the RP fileman CLI."""
 # fileman/cli.py
 
-import os
 from pathlib import Path
 from typing import Optional
 
@@ -10,7 +9,7 @@ import typer
 from typing import List, Optional
 
 
-from fileman import (DIR_ALREADY_ADDED_ERROR, DIR_NOT_FOUND_ERROR, ERRORS, SUCCESS, __app__name__, __version__, config, database)
+from fileman import (DIR_ALREADY_ADDED_ERROR, ERRORS, SUCCESS, __app__name__, __version__, database)
 from fileman.models import Result, build_directory
 from fileman.repositories import DirectoryReposity, get_directory_repository
 from fileman.settings import Settings, init_settings, load_settings
@@ -22,6 +21,7 @@ app = typer.Typer()
 # TODO: Rendre la journalisaton des fichiers optionnelle lors de l'ajout d'un répertoire
 # TODO: Rendre la journalisation plus performante (par lots)
 # TODO: Rendre la journalisation plus détaillée (fichiers modifiés, ajoutés, supprimés)
+
 
 def create_app(app_folder_path: str = str()) -> None:
     """Create the fileman application."""
@@ -55,6 +55,16 @@ def create_app(app_folder_path: str = str()) -> None:
                 fg=typer.colors.RED,
             )
             raise typer.Exit(1)
+
+def create_item(dirname: str) -> Result:
+    """Add a new directory to the database."""
+                 
+    dir = build_directory(dirname)
+        
+    dir_repos = get_directory_repository()
+        
+    return dir_repos.add(dir) if dir_repos.get_by_dirpath(dirname).error else Result(error=DIR_ALREADY_ADDED_ERROR, model=None)
+    
     
 
 def _version_callback(value: bool) -> None:
@@ -88,13 +98,7 @@ def add(
         "-dir"),
       )-> None:
 
-    """Add a new directory to the database."""
-             
-    dir = build_directory(dirname)
-    
-    dir_repos = get_directory_repository()
-    
-    result = dir_repos.add(dir) if dir_repos.get_by_dirpath(dirname).error else Result(error=DIR_ALREADY_ADDED_ERROR, model=None)
+    result = create_item(dirname)
      
     if result.error:
         typer.secho(
@@ -107,6 +111,14 @@ def add(
             f'Directory "{dirname}" added successfully.',
             fg=typer.colors.GREEN,
         )
+        
+@app.command(name="list")
+def list() -> None:
+    
+    print("Listing directories in the database...")
+    result = get_directory_repository()
+    
+    print(result.list())
     
 @app.command()
 def reset()-> None:
@@ -155,13 +167,7 @@ def print_dir_list(directories: List[str]) -> None:
     typer.secho("-" * len(headers) + "\n", fg=typer.colors.BLUE)
     
 
-@app.command(name="list")
-def list() -> None:
-    
-    print("Listing directories in the database...")
-    result = get_directory_repository()
-    
-    print(result.list())
+
 
 @app.command(name="clear")
 def clear_database() -> None:
