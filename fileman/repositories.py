@@ -1,18 +1,12 @@
 from abc import ABC, abstractmethod
-import configparser
-from pathlib import Path
 import sys
-from fileman import DB_READ_ERROR, DB_WRITE_ERROR, DIR_ALREADY_ADDED_ERROR, DIR_NOT_FOUND_ERROR, SUCCESS, config
+from fileman import DB_READ_ERROR, DB_WRITE_ERROR, DIR_NOT_FOUND_ERROR, SUCCESS
 from fileman import database
-from fileman.database import DBResponse, DatabaseHandler
-from fileman.files_stats import FilesStats
-from fileman.logger import write_log
-from fileman.models import  BaseModel, Collection, Directory, Result, build_directory
-from typing import Generic, List, Optional, Type, TypeVar
+from fileman.database import DatabaseHandler
+from fileman.models import  BaseModel, Collection, Directory, Result
+from typing import Generic, List, Type, TypeVar, cast
 
 from fileman.settings import load_settings
-
-
 
 
 _blank_file_stats = {
@@ -50,19 +44,19 @@ T = TypeVar("T", bound=BaseModel)
 class GenericRepository(Generic[T], ABC):
     
     @abstractmethod
-    def add(self, entry: T)->Result:
+    def add(self, entry: T)->T:
         raise NotImplementedError("Subclasses must implement this method.")
 
     @abstractmethod
-    def get_by_id(self, id:int) -> Result:
+    def get_by_id(self, id:int) -> T:
         raise NotImplementedError("Subclasses must implement this method.")
     
     @abstractmethod
-    def update(self, entry:T)->Result:
+    def update(self, entry:T)->T:
         raise NotImplementedError("Subclasses must implement this method.")
     
     @abstractmethod
-    def delete_by_id(self, id: int)->Result:
+    def delete_by_id(self, id: int) -> T:
         raise NotImplementedError("Subclasses must implement this method.")
     
     
@@ -73,7 +67,7 @@ class GenericJsonRepository(GenericRepository[T]):
         self._db_handler = db_handler
         self._model_cls = model_cls
 
-    def add(self, entry: T) -> Result:
+    def add(self, entry: T) -> T:
         """Add a new entry to the repository."""
         
         result = self._db_handler.add_entry(entry)
@@ -82,33 +76,33 @@ class GenericJsonRepository(GenericRepository[T]):
         entry.id = result.id
         save_status = self._db_handler.save()
         if save_status != SUCCESS:
-            return Result(error=DB_WRITE_ERROR, model=entry)
-        return Result(error=SUCCESS, model=entry)
+            return entry
+        return entry
     
-    def _retrieve_from_db(self, id: int) -> Result:
+    def _retrieve_from_db(self, id: int) -> T:
         
         db_response = self._db_handler.select(self._model_cls, int(id))
         
         if db_response.error != SUCCESS:
-            return Result(error=db_response.error, model=None)
+            raise Exception(f"Failed to retrieve entry with ID {id} from the database.")
         model = self._model_cls(**db_response.data)
-        return Result(error=SUCCESS, model=model)
+        return model
         
-    def get_by_id(self, id: int) -> Result:
+    def get_by_id(self, id: int) -> T:
         """Retrieve an entry by its ID."""
         return self._retrieve_from_db(id)
     
     
-    def update(self, entry: T) -> Result:
+    def update(self, entry: T) -> T:
         """Update an existing entry in the repository."""
         
         # Update the entry in the database
         updated_entry = self._db_handler.add_entry(entry)  # This will overwrite the existing entry
         save_status = self._db_handler.save()
         if save_status != SUCCESS:
-            return Result(error=DB_WRITE_ERROR, model=updated_entry)
+            raise Exception(f"Failed to update entry with ID {entry.id} in the database.")
         
-        return Result(error=SUCCESS, model=entry)
+        return cast(T, updated_entry)
     
     def _construct_lst_from_db(self) -> List[T]:
         """Retrieve all entries of the model class from the database."""
